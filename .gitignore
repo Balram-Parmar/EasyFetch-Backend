@@ -1,6 +1,7 @@
 
 node_modules/
-
+AGENTS.md
+.opencode
 
 .env
 
@@ -9,7 +10,3 @@ videos/*
 !videos/.gitkeep
 
 
-certs/*
-!certs/.gitkeep
-AGENTS.md
-.opencode

@@ -5,6 +5,7 @@ A small Express server that downloads videos from YouTube, X (Twitter), and Inst
 ## Requirements
 
 - Node.js 22+ (used as yt-dlp's JavaScript runtime; see below)
+- `dotenv` (installed via `npm install`)
 - `yt-dlp` executable (included in this repository as `./yt-dlp`)
 - `ffmpeg` on `PATH` (yt-dlp needs it to merge separate video/audio streams)
 
@@ -16,17 +17,18 @@ npm install
 
 Always run from the repo root: `DOWNLOAD_DIR` and the default `YTDL_EXECUTABLE` are resolved relative to the current working directory.
 
-`.env` is **not** loaded automatically. Either export the variables in the shell or run `node --env-file=.env routes.js`.
+`.env` is loaded automatically at startup by `dotenv` (`import "dotenv/config"` is the first import in `routes.js`). Values already set in the shell take precedence over the file.
 
 ## Development (plain HTTP)
 
-With no `TLS_KEY`/`TLS_CERT` set, the server behaves like a normal local dev server (`http://127.0.0.1:8000` by default):
+With no `TLS_KEY`/`TLS_CERT` set, the server behaves like a normal local dev server (`http://127.0.0.1:8000` by default). The committed `.env` enables production TLS, so for local development set both values to empty (or remove them):
 
 ```env
-YTDL_EXECUTABLE=./yt-dlp
-YTDL_JS_RUNTIME=node
-PORT=8000
+TLS_KEY=
+TLS_CERT=
 ```
+
+Then run:
 
 ```bash
 npm start
@@ -74,10 +76,10 @@ Note: upgrading Node replaces the binary and clears this capability. If you use 
 ### 3. Start it
 
 ```bash
-node --env-file=.env routes.js
+npm start
 ```
 
-With systemd, use `EnvironmentFile=/home/ubuntu/backend/.env` and `ExecStart=/usr/bin/node routes.js` with `WorkingDirectory=/home/ubuntu/backend`. Open ports 80 and 443 in your firewall / security group.
+With systemd, use `ExecStart=/usr/bin/npm start` (or `/usr/bin/node routes.js`) with `WorkingDirectory=/home/ubuntu/backend` — `dotenv` loads `.env` either way, so no `EnvironmentFile` is needed. Open ports 80 and 443 in your firewall / security group.
 
 ### 4. Certificate renewal
 

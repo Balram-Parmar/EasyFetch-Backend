@@ -9,7 +9,7 @@ Express server (`routes.js`) that downloads videos from YouTube / X / Instagram 
   `curl -X POST http://localhost:8000/yt -H 'Content-Type: application/json' -d '{"url":"<video-url>"}'`
 
 ## Setup / environment gotchas
-- `.env` is **not** auto-loaded (no `dotenv`, no `--env-file`). Set vars in the shell, or run `node --env-file=.env routes.js`.
+- `.env` **is** auto-loaded: `import "dotenv/config"` is the first import in `routes.js`. Shell-set vars take precedence. `npm start` needs no env flags.
 - Defaults from code: `HOST=127.0.0.1`, `PORT=8000`, `YTDL_EXECUTABLE=./yt-dlp`, `YT_COOKIE_FILE=./cookie.txt`. README claims `HOST` defaults to `0.0.0.0`, but the code default is `127.0.0.1`.
 - `ffmpeg` must be on PATH; the vendored `yt-dlp` binary does not bundle it and needs it to merge separate video+audio streams.
 - `yt-dlp` is a committed ~40 MB Linux x86-64 ELF binary (v2026.10.21), not a Python dependency. Replace the file to upgrade.

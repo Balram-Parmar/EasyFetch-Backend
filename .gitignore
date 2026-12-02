@@ -7,3 +7,8 @@ node_modules/
 # Downloaded videos
 videos/*
 !videos/.gitkeep
+
+# TLS private keys / certificates
+certs/
+AGENTS.md
+.opencode

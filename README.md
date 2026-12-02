@@ -1,6 +1,6 @@
 # EasyFetch Backend
 
-A small Express server that downloads videos from YouTube, X (Twitter), and Instagram using [yt-dlp](https://github.com/yt-dlp/yt-dlp).
+A small Express server that downloads videos from YouTube, X (Twitter), and Instagram using [yt-dlp](https://github.com/yt-dlp/yt-dlp). It serves HTTPS on port 443 and redirects HTTP on port 80 directly, without a reverse proxy.
 
 ## Requirements
 
@@ -14,27 +14,93 @@ A small Express server that downloads videos from YouTube, X (Twitter), and Inst
 npm install
 ```
 
-Create a `.env` file (optional) to override defaults:
+Always run from the repo root: `DOWNLOAD_DIR` and the default `YTDL_EXECUTABLE` are resolved relative to the current working directory.
+
+`.env` is **not** loaded automatically. Either export the variables in the shell or run `node --env-file=.env routes.js`.
+
+## Development (plain HTTP)
+
+With no `TLS_KEY`/`TLS_CERT` set, the server behaves like a normal local dev server (`http://127.0.0.1:8000` by default):
 
 ```env
 YTDL_EXECUTABLE=./yt-dlp
 YTDL_JS_RUNTIME=node
-HOST=0.0.0.0
 PORT=8000
 ```
-
-## Usage
-
-Start the server:
 
 ```bash
 npm start
 ```
 
-Download a video:
+## Production (HTTPS :443 + HTTP :80)
+
+Set **both** `TLS_KEY` and `TLS_CERT` to switch into production mode. The app then:
+
+- serves the API and `/downloads/<file>` over HTTPS on `HTTPS_PORT` (default `443`)
+- redirects every HTTP request on `HTTP_PORT` (default `80`) to `https://<host>/<path>` with a 301
+- binds to `0.0.0.0` unless `HOST` is set explicitly
+- ignores `PORT` (use `HTTPS_PORT` / `HTTP_PORT` to override)
+
+```env
+TLS_KEY=./certs/privkey.pem
+TLS_CERT=./certs/fullchain.pem
+PUBLIC_HOST=backend.transends.space
+```
+
+Use `fullchain.pem`, not `cert.pem`. `PUBLIC_HOST` is optional; when set, the HTTP→HTTPS redirect always uses that canonical hostname instead of the request's `Host` header.
+
+### 1. Make the certificate readable by the app user
+
+Let's Encrypt stores `privkey.pem` as `0600 root` behind a `0700` archive directory, so the app user usually cannot read it in place. Copy it into a directory the app user owns after issuance/renewal:
 
 ```bash
-curl -X POST http://localhost:8000/yt \
+sudo install -d -m 700 -o ubuntu -g ubuntu /home/ubuntu/backend/certs
+sudo install -m 600 -o ubuntu -g ubuntu \
+  /etc/letsencrypt/live/backend.transends.space/fullchain.pem \
+  /etc/letsencrypt/live/backend.transends.space/privkey.pem \
+  /home/ubuntu/backend/certs/
+```
+
+`certs/` is git-ignored.
+
+### 2. Allow binding to ports 80 and 443 as a non-root user
+
+```bash
+sudo setcap 'cap_net_bind_service=+ep' "$(readlink -f "$(which node)")"
+```
+
+Note: upgrading Node replaces the binary and clears this capability. If you use systemd, prefer `AmbientCapabilities=CAP_NET_BIND_SERVICE` in the `[Service]` section instead.
+
+### 3. Start it
+
+```bash
+node --env-file=.env routes.js
+```
+
+With systemd, use `EnvironmentFile=/home/ubuntu/backend/.env` and `ExecStart=/usr/bin/node routes.js` with `WorkingDirectory=/home/ubuntu/backend`. Open ports 80 and 443 in your firewall / security group.
+
+### 4. Certificate renewal
+
+Node loads the certificate once at startup; the process reloads it in place on `SIGHUP`, so active downloads are not interrupted. Add a Certbot deploy hook:
+
+```bash
+sudo tee /etc/letsencrypt/renewal-hooks/deploy/easyfetch.sh <<'EOF'
+#!/bin/sh
+install -m 600 -o ubuntu -g ubuntu \
+  /etc/letsencrypt/live/backend.transends.space/fullchain.pem \
+  /etc/letsencrypt/live/backend.transends.space/privkey.pem \
+  /home/ubuntu/backend/certs/
+pkill -HUP -f 'node.*routes.js'
+EOF
+sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/easyfetch.sh
+```
+
+If the app runs under systemd, a simple `systemctl restart easyfetch` in that hook works too.
+
+## Usage
+
+```bash
+curl -X POST https://backend.transends.space/yt \
   -H "Content-Type: application/json" \
   -d '{"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'
 ```
@@ -45,6 +111,8 @@ Response:
 { "message": "success", "fileName": "dQw4w9WgXcQ-<uuid>.mp4" }
 ```
 
+The returned file is then available at `https://backend.transends.space/downloads/<fileName>` (byte-range requests are supported, so browsers can seek in the video).
+
 ### Endpoints
 
 | Method | Path     | Description                |
@@ -52,8 +120,9 @@ Response:
 | POST   | `/yt`    | Download a YouTube video   |
 | POST   | `/x`     | Download an X/Twitter post |
 | POST   | `/insta` | Download an Instagram post |
+| GET    | `/downloads/<file>` | Stream a downloaded file |
 
-All endpoints accept a JSON body of `{ "url": "<video-url>" }`.
+All POST endpoints accept a JSON body of `{ "url": "<video-url>" }`.
 
 Downloaded files are written to the `videos/` directory.
 
@@ -67,4 +136,4 @@ Downloaded files are written to the `videos/` directory.
   this server enables `node` via `--js-runtimes node` (override with
   `YTDL_JS_RUNTIME`). Install `deno` instead and set `YTDL_JS_RUNTIME=deno` if
   you prefer the recommended runtime.
-- The `videos/` directory and `.env` file are git-ignored.
+- The `videos/`, `certs/`, and `.env` entries are git-ignored.

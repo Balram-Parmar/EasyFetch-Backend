@@ -1,14 +1,15 @@
-# Dependencies
+
 node_modules/
 
-# Environment variables
+
 .env
 
-# Downloaded videos
+
 videos/*
 !videos/.gitkeep
 
-# TLS private keys / certificates
-certs/
+
+certs/*
+!certs/.gitkeep
 AGENTS.md
 .opencode

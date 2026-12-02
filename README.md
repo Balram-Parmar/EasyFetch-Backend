@@ -19,6 +19,20 @@ Always run from the repo root: `DOWNLOAD_DIR` and the default `YTDL_EXECUTABLE` 
 
 `.env` is loaded automatically at startup by `dotenv` (`import "dotenv/config"` is the first import in `routes.js`). Values already set in the shell take precedence over the file.
 
+### VPS quick setup
+
+`setup.sh` performs the full production setup in one pass: installs `ffmpeg` and npm dependencies, writes missing `.env` variables, copies certificates from Let's Encrypt, grants Node access to ports 80/443 (via `setcap`, falling back to `authbind`), stops nginx/apache if running, opens ufw ports if active, installs and starts a systemd service, and adds a Certbot renewal hook. It is safe to re-run and never overwrites `.env`, certs, or `cookie.txt`.
+
+```bash
+git clone <this-repo> ~/EasyFetch-Backend
+cd ~/EasyFetch-Backend
+bash setup.sh
+```
+
+Certificates must already be in `certs/` (`fullchain.pem` + `privkey.pem`) or exist under `/etc/letsencrypt/live/$DOMAIN/`. To have the script obtain them with Certbot's standalone mode instead, run `OBTAIN_CERT=1 DOMAIN=backend.transends.space bash setup.sh` (DNS must already point at the VPS and port 80 must be free).
+
+Afterwards, place a freshly exported `cookie.txt` in the repo root if YouTube downloads are needed, and open TCP 80/443 in the cloud security group.
+
 ## Development (plain HTTP)
 
 With no `TLS_KEY`/`TLS_CERT` set, the server behaves like a normal local dev server (`http://127.0.0.1:8000` by default). The committed `.env` enables production TLS, so for local development set both values to empty (or remove them):

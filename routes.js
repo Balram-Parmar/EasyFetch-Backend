@@ -28,12 +28,13 @@ const app = express();
 app.use(cors({ origin: "*" }));
 app.use(express.json({ limit: "10kb" }));
 
-// Serves downloaded files at /downloads/<fileName> so the frontend can preview
-// them. express.static handles byte-range requests (video seeking) by default.
+// Serves downloaded files at /downloads/<fileName> as attachments. express.static
+// handles byte-range requests (video seeking) by default.
 app.use("/downloads", express.static(DOWNLOAD_DIR, {
     maxAge: "1h",
     setHeaders(res) {
         res.setHeader("Accept-Ranges", "bytes");
+        res.setHeader("Content-Disposition", "attachment");
     },
 }));
 
